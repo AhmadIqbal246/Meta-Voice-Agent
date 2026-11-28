@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -48,6 +49,7 @@ ALLOWED_HOSTS = [
 # Application definition
 
 INSTALLED_APPS = [
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -59,6 +61,10 @@ INSTALLED_APPS = [
     'rest_framework.authtoken',
     'auth.apps.AuthConfig',
     'social.apps.SocialConfig',
+    'channels',
+    'ai.apps.AiConfig',
+    'knowledge.apps.KnowledgeConfig',
+    'voice.apps.VoiceConfig',
 ]
 
 MIDDLEWARE = [
@@ -90,6 +96,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'backend.wsgi.application'
+ASGI_APPLICATION = 'backend.asgi.application'
 
 
 # Database
@@ -139,6 +146,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
@@ -184,3 +194,118 @@ FACEBOOK_WABA_ID = os.environ.get('FACEBOOK_WABA_ID', '')
 META_WEBHOOK_VERIFY_TOKEN = os.environ.get('META_WEBHOOK_VERIFY_TOKEN', '')
 META_APP_SECRET = os.environ.get('META_APP_SECRET', '')
 FRONTEND_URL = os.environ.get('FRONTEND_URL') or 'http://localhost:3000'
+
+
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _env_float(name, default):
+    try:
+        return float(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _env_optional_int(name):
+    value = (os.environ.get(name) or '').strip()
+    if not value:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
+# WhatsApp Cloud API: optional system-user token. When empty, the connected
+# user's Facebook access token is used.
+WHATSAPP_ACCESS_TOKEN = os.environ.get('WHATSAPP_ACCESS_TOKEN', '')
+
+# Gemini (chat + Live voice)
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
+# Live (realtime voice) needs v1beta or v1alpha; the SDK default (v1) returns 404 for Live.
+GEMINI_API_VERSION = os.environ.get('GEMINI_API_VERSION') or 'v1beta'
+GEMINI_CHAT_MODEL = os.environ.get('GEMINI_CHAT_MODEL') or 'gemini-2.5-flash'
+GEMINI_CHAT_TEMPERATURE = _env_float('GEMINI_CHAT_TEMPERATURE', 0.2)
+GEMINI_CHAT_MAX_OUTPUT_TOKENS = _env_int('GEMINI_CHAT_MAX_OUTPUT_TOKENS', 1024)
+# Leave empty to use the model default. Set to 0 to disable "thinking" on 2.5 models.
+GEMINI_CHAT_THINKING_BUDGET = _env_optional_int('GEMINI_CHAT_THINKING_BUDGET')
+
+# Embeddings: local sentence-transformers model (not Gemini)
+EMBEDDING_MODEL = os.environ.get('EMBEDDING_MODEL') or 'BAAI/bge-base-en-v1.5'
+EMBEDDING_DIMENSION = _env_int('EMBEDDING_DIMENSION', 768)
+EMBEDDING_DEVICE = os.environ.get('EMBEDDING_DEVICE') or 'cpu'
+EMBEDDING_BATCH_SIZE = _env_int('EMBEDDING_BATCH_SIZE', 32)
+# BGE v1.5 retrieval instruction, prepended to search queries only. Set empty to disable.
+EMBEDDING_QUERY_INSTRUCTION = os.environ.get(
+    'EMBEDDING_QUERY_INSTRUCTION',
+    'Represent this sentence for searching relevant passages: ',
+)
+# Optional: only needed for gated/private Hugging Face models.
+HUGGINGFACEHUB_API_TOKEN = os.environ.get('HUGGINGFACEHUB_API_TOKEN', '')
+GEMINI_LIVE_MODEL = (
+    os.environ.get('GEMINI_LIVE_MODEL') or 'gemini-2.5-flash-native-audio-preview-12-2025'
+)
+GEMINI_LIVE_VOICE = os.environ.get('GEMINI_LIVE_VOICE') or 'Puck'
+
+# Pinecone
+PINECONE_API_KEY = os.environ.get('PINECONE_API_KEY', '')
+PINECONE_INDEX = os.environ.get('PINECONE_INDEX') or 'signal-desk-kb'
+PINECONE_CLOUD = os.environ.get('PINECONE_CLOUD') or 'aws'
+PINECONE_REGION = os.environ.get('PINECONE_REGION') or 'us-east-1'
+
+# RAG
+RAG_TOP_K = _env_int('RAG_TOP_K', 5)
+RAG_MIN_SCORE = _env_float('RAG_MIN_SCORE', 0.45)
+RAG_HISTORY_MESSAGES = _env_int('RAG_HISTORY_MESSAGES', 6)
+
+# Knowledge base uploads
+KB_MAX_UPLOAD_MB = _env_int('KB_MAX_UPLOAD_MB', 10)
+KB_CHUNK_SIZE = _env_int('KB_CHUNK_SIZE', 1000)
+KB_CHUNK_OVERLAP = _env_int('KB_CHUNK_OVERLAP', 200)
+KB_MAX_CHUNKS_PER_DOCUMENT = _env_int('KB_MAX_CHUNKS_PER_DOCUMENT', 500)
+
+# Voice agent
+HUMAN_TRANSFER_NUMBER = os.environ.get('HUMAN_TRANSFER_NUMBER', '')
+VOICE_MAX_SESSION_SECONDS = _env_int('VOICE_MAX_SESSION_SECONDS', 600)
+# BCP-47 codes for speech recognition + agent speech (comma-separated, first = agent voice).
+# Empty = automatic language detection per utterance (can mis-detect accented English).
+VOICE_LANGUAGE_CODES = [
+    code.strip() for code in os.environ.get('VOICE_LANGUAGE_CODES', 'en-US').split(',') if code.strip()
+]
+# Language the agent must reply in. Empty = match the caller's language.
+VOICE_RESPONSE_LANGUAGE = os.environ.get('VOICE_RESPONSE_LANGUAGE', 'English').strip()
+
+# Run background tasks inline (tests only).
+BACKGROUND_TASKS_SYNC = False
+
+# Load the embedding model + API clients when the web server starts (see ai/startup.py).
+# Disabled automatically for `manage.py test`.
+AI_WARMUP_ON_STARTUP = (
+    os.environ.get('AI_WARMUP_ON_STARTUP', '1').strip().lower() not in ('0', 'false', 'no')
+    and 'test' not in sys.argv[1:2]
+)
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'simple': {'format': '[{asctime}] {levelname} {name}: {message}', 'style': '{'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'simple'},
+    },
+    'loggers': {
+        'ai': {'handlers': ['console'], 'level': 'INFO'},
+        'knowledge': {'handlers': ['console'], 'level': 'INFO'},
+        'voice': {'handlers': ['console'], 'level': 'INFO'},
+        'social': {'handlers': ['console'], 'level': 'INFO'},
+        'common': {'handlers': ['console'], 'level': 'INFO'},
+    },
+}
+
+# Browser origins allowed to open the voice WebSocket.
+VOICE_ALLOWED_ORIGINS = list(dict.fromkeys([*CORS_ALLOWED_ORIGINS, FRONTEND_URL.rstrip('/')]))

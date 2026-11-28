@@ -5,7 +5,7 @@ from social.models import Conversation, Message
 from social.services import SocialServiceError
 
 
-def send_messenger_text(user, conversation_id, text):
+def send_messenger_text(user, conversation_id, text, *, is_ai_generated=False):
     body = (text or "").strip()
     if not body:
         raise SocialServiceError("Message text is required.", "validation_error")
@@ -18,7 +18,7 @@ def send_messenger_text(user, conversation_id, text):
     except Conversation.DoesNotExist as exc:
         raise SocialServiceError("Conversation not found.", "not_found") from exc
     page = conversation.facebook_page
-    if not page.page_access_token:
+    if page is None or not page.page_access_token:
         raise SocialServiceError(
             "Page access token missing. Sync Pages after Connect Facebook.",
             "not_connected",
@@ -40,6 +40,7 @@ def send_messenger_text(user, conversation_id, text):
         provider_message_id=provider_id,
         status=Message.STATUS_SENT,
         raw_data=result if isinstance(result, dict) else {"result": result},
+        is_ai_generated=is_ai_generated,
     )
     conversation.last_message_text = body
     conversation.last_message_at = timezone.now()

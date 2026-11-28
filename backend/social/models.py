@@ -124,7 +124,11 @@ class WebhookEvent(models.Model):
 
 class Conversation(models.Model):
     CHANNEL_MESSENGER = "messenger"
-    CHANNEL_CHOICES = ((CHANNEL_MESSENGER, "Messenger"),)
+    CHANNEL_WHATSAPP = "whatsapp"
+    CHANNEL_CHOICES = (
+        (CHANNEL_MESSENGER, "Messenger"),
+        (CHANNEL_WHATSAPP, "WhatsApp"),
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -134,6 +138,15 @@ class Conversation(models.Model):
         FacebookPage,
         on_delete=models.CASCADE,
         related_name="conversations",
+        null=True,
+        blank=True,
+    )
+    whatsapp_phone_number = models.ForeignKey(
+        WhatsAppPhoneNumber,
+        on_delete=models.CASCADE,
+        related_name="conversations",
+        null=True,
+        blank=True,
     )
     channel = models.CharField(max_length=32, choices=CHANNEL_CHOICES, default=CHANNEL_MESSENGER)
     participant_id = models.CharField(max_length=64)
@@ -149,6 +162,10 @@ class Conversation(models.Model):
             models.UniqueConstraint(
                 fields=["user", "facebook_page", "channel", "participant_id"],
                 name="uniq_user_page_channel_participant",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "whatsapp_phone_number", "channel", "participant_id"],
+                name="uniq_user_wa_phone_channel_participant",
             ),
         ]
 
@@ -175,6 +192,18 @@ class Message(models.Model):
         (STATUS_READ, "Read"),
         (STATUS_FAILED, "Failed"),
     )
+    AI_REPLY_NONE = ""
+    AI_REPLY_PROCESSING = "processing"
+    AI_REPLY_SENT = "sent"
+    AI_REPLY_SKIPPED = "skipped"
+    AI_REPLY_FAILED = "failed"
+    AI_REPLY_STATUS_CHOICES = (
+        (AI_REPLY_NONE, "None"),
+        (AI_REPLY_PROCESSING, "Processing"),
+        (AI_REPLY_SENT, "Sent"),
+        (AI_REPLY_SKIPPED, "Skipped"),
+        (AI_REPLY_FAILED, "Failed"),
+    )
     conversation = models.ForeignKey(
         Conversation,
         on_delete=models.CASCADE,
@@ -185,6 +214,14 @@ class Message(models.Model):
     provider_message_id = models.CharField(max_length=128, blank=True)
     status = models.CharField(max_length=32, choices=STATUS_CHOICES, default=STATUS_RECEIVED)
     raw_data = models.JSONField(default=dict, blank=True)
+    is_ai_generated = models.BooleanField(default=False)
+    # For inbound messages: progress of the automatic AI reply (idempotency guard).
+    ai_reply_status = models.CharField(
+        max_length=16,
+        choices=AI_REPLY_STATUS_CHOICES,
+        blank=True,
+        default=AI_REPLY_NONE,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
