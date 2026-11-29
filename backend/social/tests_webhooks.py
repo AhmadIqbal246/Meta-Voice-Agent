@@ -6,7 +6,11 @@ from rest_framework.test import APIClient
 from social.models import WebhookEvent
 
 
-@override_settings(META_WEBHOOK_VERIFY_TOKEN="test-verify-token", META_APP_SECRET="")
+@override_settings(
+    META_WEBHOOK_VERIFY_TOKEN="test-verify-token",
+    META_APP_SECRET="",
+    FACEBOOK_MESSENGER_APP_SECRET="",
+)
 class MetaWebhookTests(TestCase):
     def setUp(self):
         self.client = APIClient()

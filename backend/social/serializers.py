@@ -119,5 +119,6 @@ class MessageSerializer(serializers.ModelSerializer):
             "text",
             "provider_message_id",
             "status",
+            "is_ai_generated",
             "created_at",
         )

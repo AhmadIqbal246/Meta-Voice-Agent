@@ -1,6 +1,11 @@
+import logging
+
 from social.messaging.inbound import persist_page_messaging_events
 from social.models import WebhookEvent
 from social.webhooks.constants import OBJECT_PAGE, OBJECT_WHATSAPP
+from social.whatsapp.inbound import persist_whatsapp_change
+
+logger = logging.getLogger(__name__)
 
 
 def _create_event(**kwargs):
@@ -79,7 +84,11 @@ def _persist_page_entry(entry_id, entry, payload):
                 payload={"entry_id": entry_id, "messaging": messaging, "raw": payload},
             )
         )
-        persist_page_messaging_events(entry_id, messaging)
+        try:
+            persist_page_messaging_events(entry_id, messaging)
+        except Exception:
+            # Never fail the webhook (Meta would retry and eventually disable it).
+            logger.exception("Could not persist Messenger event for page %s", entry_id)
     for change in entry.get("changes") or []:
         if not isinstance(change, dict):
             continue
@@ -106,6 +115,10 @@ def _persist_whatsapp_entry(entry_id, entry, payload):
             value = {}
         messages = value.get("messages") or []
         statuses = value.get("statuses") or []
+        try:
+            persist_whatsapp_change(value)
+        except Exception:
+            logger.exception("Could not persist WhatsApp change for entry %s", entry_id)
         for message in messages:
             if not isinstance(message, dict):
                 continue

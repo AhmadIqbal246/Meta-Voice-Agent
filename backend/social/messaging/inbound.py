@@ -1,3 +1,4 @@
+from ai.services.auto_reply_service import schedule_ai_reply
 from social.messaging.services import (
     apply_messenger_status,
     get_or_create_messenger_conversation,
@@ -30,9 +31,16 @@ def persist_page_messaging_events(entry_id, messaging):
             direction = Message.DIRECTION_INBOUND
             status = Message.STATUS_RECEIVED
         if participant_id and participant_id != str(entry_id):
+            # If several users connected the same Page, the most recent sync owns AI replies.
+            ai_owner = max(pages, key=lambda item: (item.synced_at, item.id))
+            should_ai_reply = (
+                direction == Message.DIRECTION_INBOUND
+                and not messaging.get("postback")
+                and bool(text.strip())
+            )
             for page in pages:
                 conversation = get_or_create_messenger_conversation(page, participant_id)
-                store_messenger_message(
+                stored = store_messenger_message(
                     conversation,
                     direction=direction,
                     text=text,
@@ -40,6 +48,8 @@ def persist_page_messaging_events(entry_id, messaging):
                     status=status,
                     raw_data=messaging,
                 )
+                if should_ai_reply and page.id == ai_owner.id:
+                    schedule_ai_reply(stored.id)
         return
     delivery = messaging.get("delivery") or {}
     if isinstance(delivery, dict) and delivery.get("mids"):

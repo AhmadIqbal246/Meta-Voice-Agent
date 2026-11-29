@@ -61,3 +61,6 @@ coverage/
 *.key
 .cursor/
 agent-transcripts/
+
+# Uploaded knowledge base files
+backend/media/
