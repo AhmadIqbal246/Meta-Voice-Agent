@@ -20,6 +20,18 @@ class LiveConfigLanguageTests(SimpleTestCase):
         self.assertIsNone(config.speech_config.language_code)
         self.assertIn("caller's language", config.system_instruction)
 
+    @override_settings(VOICE_LANGUAGE_CODES=["en-US", "ur-PK"])
+    def test_primary_language_is_first_code(self):
+        from voice.services.live_session_service import primary_language_code
+
+        self.assertEqual(primary_language_code(), "en-US")
+
+    @override_settings(VOICE_LANGUAGE_CODES=[])
+    def test_primary_language_empty_when_auto(self):
+        from voice.services.live_session_service import primary_language_code
+
+        self.assertEqual(primary_language_code(), "")
+
     def test_prompt_includes_business_and_tools(self):
         prompt = build_voice_system_prompt("Cafe", "English")
         for expected in ("Cafe", "search_knowledge_base", "end_call", "transfer_call"):

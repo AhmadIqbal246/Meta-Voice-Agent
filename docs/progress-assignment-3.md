@@ -45,7 +45,9 @@ Spec: [prd-ai-rag-chatbot.md](prd-ai-rag-chatbot.md)
 - [x] `PINECONE_API_KEY` set; index `signal-desk-kb` recreated as a **plain** index (768, cosine, aws us-east-1, no hosted model). An index created with a Pinecone model (`llama-text-embed-v2`) rejects our vector writes.
 - [x] `GEMINI_API_KEY` set and verified: chat `gemini-2.5-flash` OK; Live `gemini-2.5-flash-native-audio-preview-12-2025` OK (audio + transcript); all 3 voice tools called correctly
 - [x] Fixed: google-genai 3.x defaults to API `v1`, where Live returns HTTP 404. The client now uses `GEMINI_API_VERSION=v1beta`.
-- [ ] Add `HUMAN_TRANSFER_NUMBER` to `backend/.env`
+- [x] `HUMAN_TRANSFER_NUMBER` set
+- [x] Messenger AI auto-replies verified end to end
+- [x] WhatsApp AI auto-replies verified end to end from +1 555-778-8050. The fix was in Meta: the System User needs the **Messaging account** (ID 1164321809976059) assigned, not only the WhatsApp account. Changing assets invalidates existing tokens, so a new System User token was generated afterwards.
 - [x] `pip install -r requirements.txt`, `migrate`, `setup_pinecone` done locally
 
 ### 2. End-to-end manual testing (PRD §11 acceptance criteria)

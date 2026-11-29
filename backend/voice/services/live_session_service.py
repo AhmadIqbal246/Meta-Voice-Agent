@@ -12,10 +12,20 @@ INPUT_AUDIO_MIME_TYPE = "audio/pcm;rate=16000"  # 16 kHz, 16-bit, mono, little-e
 OUTPUT_SAMPLE_RATE = 24000  # Gemini replies with 24 kHz, 16-bit, mono PCM
 
 
+def primary_language_code():
+    """First configured BCP-47 code (e.g. 'en-US'), or '' for auto-detect."""
+    codes = list(settings.VOICE_LANGUAGE_CODES)
+    return codes[0] if codes else ""
+
+
 def build_live_config(business_name):
-    # Without explicit language codes Gemini auto-detects the language of each
-    # utterance, so accented English is sometimes transcribed in another script
-    # (e.g. English words written in Devanagari). Pinning the language fixes it.
+    # speech_config.language_code IS enforced by the Gemini API: the agent
+    # speaks this language. AudioTranscriptionConfig.language_codes is only
+    # honoured on Vertex AI; the Gemini Developer API (AI Studio keys) silently
+    # ignores it and auto-detects each utterance, so accented English can come
+    # back in another script. The caller's on-screen transcript is therefore
+    # produced in the browser with a fixed language (see the frontend
+    # speech-transcriber); Gemini's input transcript is only a fallback.
     language_codes = list(settings.VOICE_LANGUAGE_CODES) or None
     return types.LiveConnectConfig(
         response_modalities=[types.Modality.AUDIO],

@@ -25,7 +25,12 @@ from ai.services.business_service import get_business_name
 from knowledge.services.document_service import user_has_ready_documents
 from voice.services import event_service as ev
 from voice.services.auth_service import authenticate_token
-from voice.services.live_session_service import OUTPUT_SAMPLE_RATE, audio_blob, open_live_session
+from voice.services.live_session_service import (
+    OUTPUT_SAMPLE_RATE,
+    audio_blob,
+    open_live_session,
+    primary_language_code,
+)
 from voice.tools import ACTION_END_CALL, ACTION_TRANSFER_CALL, ToolContext, dispatch
 
 logger = logging.getLogger(__name__)
@@ -170,6 +175,8 @@ class VoiceConsumer(AsyncWebsocketConsumer):
                     has_documents=has_documents,
                     max_seconds=settings.VOICE_MAX_SESSION_SECONDS,
                     output_sample_rate=OUTPUT_SAMPLE_RATE,
+                    # The browser transcribes the caller in this language.
+                    language_code=primary_language_code(),
                 )
                 await session.send_realtime_input(text=SESSION_START_MESSAGE)
                 await self._run_until_end(session, context)
